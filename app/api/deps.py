@@ -1,4 +1,4 @@
-"""Shared FastAPI dependencies: Auth0 OIDC verification, API-key auth, and DB session re-export."""
+"""Shared FastAPI dependencies: Auth0 OIDC verification, API-key auth, and DB session re-export.ok"""
 
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
