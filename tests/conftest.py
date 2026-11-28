@@ -15,11 +15,13 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
 
 # Set up test environment variables BEFORE importing the app
+os.environ.setdefault("ENVIRONMENT", "test")
 os.environ.setdefault("API_KEY", "test-api-key")
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
-os.environ.setdefault("GOOGLE_API_KEY", "dummy-key-for-ci")
-os.environ.setdefault("GEMINI_API_KEY", "dummy-key-for-ci")
-os.environ.setdefault("OPENAI_API_KEY", "dummy-key-for-ci")
+os.environ.setdefault("LLM_PROVIDER", "bedrock")
+os.environ.setdefault("BEDROCK_REGION", "us-east-1")
+os.environ.setdefault("AWS_ACCESS_KEY_ID", "dummy-key-for-ci")
+os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "dummy-secret-for-ci")
 
 from app.agents import lead_agent
 from app.api.deps import verify_auth0_token
@@ -40,12 +42,12 @@ class _DummyArqPool:
 
 @pytest.fixture(autouse=True)
 def mock_external_ai_services(monkeypatch):
-    """Use mocks when dummy keys are set; automatically use real APIs when real keys are provided."""
-    google_key = os.environ.get("GOOGLE_API_KEY", "")
-    if google_key and google_key != "dummy-key-for-ci":
-        return  # Original key detected — run live Gemini and DeepEval calls
+    """Use mocks when dummy AWS keys are set; use real Bedrock APIs when real keys are provided."""
+    aws_key = os.environ.get("AWS_ACCESS_KEY_ID", "")
+    if aws_key and aws_key != "dummy-key-for-ci":
+        return  # Real AWS credentials detected — run live Bedrock and DeepEval calls
 
-    # 1. Mock internal LLM helper (plain text matching app/agents/lead_agent.py)
+    # 1. Mock internal LLM helper
     async def fake_call_lite_llm(*args, **kwargs):
         prompt_text = str(args) + str(kwargs)
         if "http" in prompt_text.lower():
@@ -55,7 +57,7 @@ def mock_external_ai_services(monkeypatch):
     monkeypatch.setattr(llm, "call_lite_llm", fake_call_lite_llm)
     monkeypatch.setattr(lead_agent, "call_lite_llm", fake_call_lite_llm)
 
-    # 2. Skip external Jev guardrail network call when using test key
+    # 2. Skip external guardrail LLM call during CI
     async def fake_validate_input_guardrail(payload: dict) -> None:
         return None
 
