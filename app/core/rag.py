@@ -1,6 +1,7 @@
-"""app/core/rag.py — LangChain Qdrant Vector Store & Google Embeddings RAG Integration"""
+"""app/core/rag.py — LangChain Qdrant Vector Store & AWS Bedrock Titan Embeddings Integration"""
 
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
+import os
+from langchain_aws import BedrockEmbeddings
 from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
 from qdrant_client.http.models import Distance, VectorParams
@@ -12,10 +13,10 @@ settings = get_settings()
 
 
 def get_vector_store() -> QdrantVectorStore:
-    """Initializes and returns the LangChain Qdrant vector store using Google embeddings."""
-    embeddings = GoogleGenerativeAIEmbeddings(
-        model="models/embedding-001",
-        google_api_key=settings.gemini_api_key
+    """Initializes and returns the LangChain Qdrant vector store using AWS Bedrock Titan embeddings."""
+    embeddings = BedrockEmbeddings(
+        model_id="amazon.titan-embed-text-v2:0",
+        region_name=os.getenv("BEDROCK_REGION", "us-east-1")
     )
 
     client = QdrantClient(
@@ -23,16 +24,16 @@ def get_vector_store() -> QdrantVectorStore:
         api_key=settings.qdrant_api_key
     )
 
-    # Ensure collection exists
+    # Ensure collection exists (Titan v2 default dimension size is 1024)
     collections = client.get_collections().collections
     collection_names = [c.name for c in collections]
     
     if settings.qdrant_collection_name not in collection_names:
         client.create_collection(
             collection_name=settings.qdrant_collection_name,
-            vectors_config=VectorParams(size=768, distance=Distance.COSINE)
+            vectors_config=VectorParams(size=1024, distance=Distance.COSINE)
         )
-        logger.info("qdrant_collection_created", collection=settings.qdrant_collection_name)
+        logger.info("qdrant_collection_created_with_titan", collection=settings.qdrant_collection_name)
 
     return QdrantVectorStore(
         client=client,
