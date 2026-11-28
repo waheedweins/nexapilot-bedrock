@@ -22,12 +22,17 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://nexapilot:nexapilot@db:5432/nexapilot"
 
-    llm_provider: str = "gemini"
-    gemini_api_key: str = ""
-    openai_api_key: str = ""
-    tavily_api_key: str = ""
-    apollo_api_key: str = ""  # Added for professional B2B firmographic enrichment
+    # --- AWS Bedrock & LLM Settings ---
+    llm_provider: str = "bedrock"
+    bedrock_region: str = "us-east-1"
+    bedrock_main_model: str = "anthropic.claude-3-5-sonnet-20241022-v2:0"
+    bedrock_fast_model: str = "amazon.nova-micro-v1:0"
 
+    # --- Search & Enrichment APIs ---
+    tavily_api_key: str = ""
+    apollo_api_key: str = ""
+
+    # --- Webhooks & Integration ---
     n8n_webhook_url: str = ""
     n8n_webhook_secret: str = "change-me-webhook-secret"
 
@@ -40,8 +45,9 @@ class Settings(BaseSettings):
     langsmith_endpoint: str = "https://api.smith.langchain.com"
     langsmith_api_key: str = ""
     langsmith_project: str = "nexapilot-ai"
+
+    # --- Redis & Qdrant Vector Store ---
     redis_url: str = "redis://localhost:6379"
-    # --- Qdrant Settings# Add inside your Settings class in app/config.py
     qdrant_url: str = "http://qdrant:6333"
     qdrant_collection_name: str = "nexapilot_knowledge"
     qdrant_api_key: str | None = None
