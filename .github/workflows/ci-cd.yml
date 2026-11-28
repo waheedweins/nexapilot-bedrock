@@ -39,13 +39,16 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      ENVIRONMENT: test
       DATABASE_URL: postgresql+asyncpg://nexapilot:nexapilot@localhost:5432/nexapilot_test
       API_KEY: test-api-key
-      # --- JEV / TYPESAFE GUARDRAIL CONFIG ---
-      TYPESAFE_API_KEY: test-typesafe-api-key
-      # --- GEMINI / LLM CONFIG ---
-      GOOGLE_API_KEY: dummy-key-for-ci
-      GEMINI_API_KEY: dummy-key-for-ci
+      # --- AWS BEDROCK CONFIG FOR CI ---
+      LLM_PROVIDER: bedrock
+      BEDROCK_REGION: us-east-1
+      BEDROCK_MAIN_MODEL: anthropic.claude-3-5-sonnet-20241022-v2:0
+      BEDROCK_FAST_MODEL: amazon.nova-micro-v1:0
+      AWS_ACCESS_KEY_ID: dummy-key-for-ci
+      AWS_SECRET_ACCESS_KEY: dummy-secret-for-ci
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
