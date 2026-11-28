@@ -1,7 +1,7 @@
 """Lead Agent — scores and qualifies a lead using research notes.
 
-Uses the centralized LLM fallback wrapper (Gemini Flash with automatic fallbacks)
-when an API key is present, falling back to the deterministic heuristic for tests and CI/CD.
+Uses the centralized Bedrock LLM client (Nova Micro / Claude Sonnet)
+when configured, falling back to deterministic heuristics for tests and CI/CD.
 """
 
 from app.agents.base import GraphState, log_step
@@ -14,8 +14,8 @@ name = "lead_agent"
 async def _score_with_llm(payload: dict, research_notes: list[dict]) -> tuple[str, str]:
     settings = get_settings()
 
-    # Use the centralized resilient LLM client if API key is configured
-    if settings.gemini_api_key:
+    # Use the centralized Bedrock LLM client when provider is set to bedrock and not in test/CI
+    if settings.llm_provider.lower() == "bedrock" and not settings.is_test:
         try:
             prompt = f"""
             Analyze the following business lead and research notes. 
@@ -27,8 +27,8 @@ async def _score_with_llm(payload: dict, research_notes: list[dict]) -> tuple[st
             """
             system_prompt = "You are an expert AI Lead Qualification Agent."
 
-            # Asynchronously call the centralized Lite LLM with fallback support
-            response_content = await call_lite_llm(prompt, system_instruction=system_prompt)
+            # Asynchronously call Bedrock using the fast model for classification tasks
+            response_content = await call_lite_llm(prompt, system_instruction=system_prompt, use_fast=True)
             response_text = response_content.strip().lower()
             
             score = "warm"
@@ -43,7 +43,7 @@ async def _score_with_llm(payload: dict, research_notes: list[dict]) -> tuple[st
             # Fall back to heuristic if execution fails
             pass
 
-    # Deterministic fallback heuristic (used in tests / when no key is set)
+    # Deterministic fallback heuristic (used in tests / when test environment is active)
     has_website = bool(payload.get("website"))
     has_notes = bool(research_notes) and research_notes[0].get("url") is not None
 
