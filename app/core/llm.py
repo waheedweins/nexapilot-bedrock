@@ -1,44 +1,47 @@
 """
-Purpose: Centralized Lite LLM Client with LangChain Fallback Support
+Purpose: Centralized Bedrock LLM Gateway with Dual-Model Routing Support
 --------------------------------------------------------------------------------
-Provides a resilient LLM setup using Google Gemini Flash as primary,
-with automatic fallback options if the primary model encounters rate limits or errors.
+Provides fast models (Amazon Nova Micro) for classification and routing,
+and capable models (Claude Sonnet) for deep reasoning and research.
 """
 
 import os
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_aws import ChatBedrock
 from langchain_core.messages import HumanMessage
 from app.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+AWS_REGION = os.getenv("BEDROCK_REGION", "us-east-1")
+MAIN_MODEL_ID = os.getenv("BEDROCK_MAIN_MODEL", "anthropic.claude-3-5-sonnet-20241022-v2:0")
+FAST_MODEL_ID = os.getenv("BEDROCK_FAST_MODEL", "amazon.nova-micro-v1:0")
 
-# 1. Primary Model (e.g., gemini-2.5-flash)
-primary_llm = ChatGoogleGenerativeAI(
-    model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
-    google_api_key=GEMINI_API_KEY,
-    temperature=0.1,
-    max_retries=1
+# 1. Main Capable Model for Complex Reasoning & Agent Planning (Claude Sonnet)
+main_llm = ChatBedrock(
+    model_id=MAIN_MODEL_ID,
+    region_name=AWS_REGION,
+    temperature=0.2,
 )
 
-# 2. Secondary / Fallback Model (e.g., gemini-1.5-flash as a reliable free-tier backup)
-fallback_llm = ChatGoogleGenerativeAI(
-    model="gemini-1.5-flash",
-    google_api_key=GEMINI_API_KEY,
-    temperature=0.1,
-    max_retries=2
+# 2. Fast & Economical Model for Classification & Lead Scoring (Amazon Nova Micro)
+fast_llm = ChatBedrock(
+    model_id=FAST_MODEL_ID,
+    region_name=AWS_REGION,
+    temperature=0.0,
 )
 
-# 3. Resilient chain combining primary and fallback via LangChain
-resilient_llm = primary_llm.with_fallbacks([fallback_llm])
+
+def get_main_llm():
+    return main_llm
 
 
-async def call_lite_llm(prompt: str, system_instruction: str = None) -> str:
-    """Sends a prompt through the primary LLM, falling back automatically on error."""
-    if not GEMINI_API_KEY or GEMINI_API_KEY == "test-api-key":
-        logger.warning("gemini_client_mock_mode_active")
-        return f"Warm lead. Mock analysis for: {prompt[:40]}..."
+def get_fast_llm():
+    return fast_llm
+
+
+async def call_lite_llm(prompt: str, system_instruction: str = None, use_fast: bool = True) -> str:
+    """Sends a prompt through Bedrock (using Nova Micro for fast tasks or Sonnet for complex tasks)."""
+    selected_llm = fast_llm if use_fast else main_llm
 
     try:
         messages = []
@@ -46,9 +49,9 @@ async def call_lite_llm(prompt: str, system_instruction: str = None) -> str:
             messages.append(HumanMessage(content=f"System Instruction: {system_instruction}"))
         messages.append(HumanMessage(content=prompt))
 
-        response = await resilient_llm.ainvoke(messages)
-        return response.text
+        response = await selected_llm.ainvoke(messages)
+        return response.content
         
     except Exception as e:
-        logger.error("all_llm_fallbacks_failed", error=str(e))
-        return "Warm (Fallback default due to LLM error)"
+        logger.error("bedrock_llm_invocation_failed", error=str(e), model=selected_llm.model_id)
+        return "Warm (Fallback default due to Bedrock LLM error)"
