@@ -1,11 +1,14 @@
 """app/workers/arq_worker.py — ARQ Redis Background Worker Definition"""
 
+import uuid
+
 from arq.connections import RedisSettings
 
 from app.config import get_settings
-from app.graph.orchestrator import run_agent_workflow
+from app.database.session import AsyncSessionLocal
+from app.graph.orchestrator import run_orchestrator
 from app.logging_config import get_logger
-from app.memory.session_store import save_session_state
+from app.memory import session_store
 
 logger = get_logger(__name__)
 settings = get_settings()
@@ -19,20 +22,38 @@ async def execute_agent_workflow_task(
     asynchronously in a separate process/worker.
     """
     logger.info("arq_task_started", session_id=session_id, task_type=task_type)
+    session_uuid = uuid.UUID(session_id)
 
     try:
-        # Execute the LangGraph orchestrator
-        final_state = await run_agent_workflow(
-            session_id=session_id, task_type=task_type, payload=payload
-        )
+        initial_state = {
+            "session_id": session_id,
+            "task_type": task_type,
+            "payload": payload,
+            "log": [],
+        }
 
-        # Persist final state and agent execution logs to PostgreSQL
-        await save_session_state(session_id=session_id, state=final_state)
+        # Execute the LangGraph orchestrator
+        final_state = await run_orchestrator(initial_state)
+
+        # Persist final state and status to PostgreSQL
+        async with AsyncSessionLocal() as db:
+            session = await session_store.get_session(db, session_uuid)
+            if session:
+                await session_store.update_session_state(
+                    db, session, state=dict(final_state), status="completed"
+                )
+
         logger.info("arq_task_completed", session_id=session_id)
         return {"status": "success", "session_id": session_id}
 
     except Exception as e:
         logger.exception("arq_task_failed", session_id=session_id, error=str(e))
+        async with AsyncSessionLocal() as db:
+            session = await session_store.get_session(db, session_uuid)
+            if session:
+                await session_store.update_session_state(
+                    db, session, state={"error": str(e)}, status="failed"
+                )
         raise e
 
 
