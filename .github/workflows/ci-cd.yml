@@ -40,7 +40,7 @@ jobs:
           --health-retries 10
     env:
       ENVIRONMENT: test
-      DATABASE_URL: postgresql+asyncpg://nexapilot:nexapilot@localhost:5432/nexapilot_test
+      DATABASE_URL: postgresql+psycopg://nexapilot:nexapilot@localhost:5432/nexapilot_test
       API_KEY: test-api-key
       # --- AWS BEDROCK CONFIG FOR CI ---
       LLM_PROVIDER: bedrock
