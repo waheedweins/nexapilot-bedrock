@@ -48,7 +48,7 @@ services:
     container_name: nexapilot_app
     env_file: .env
     environment:
-      - DATABASE_URL=postgresql+asyncpg://nexapilot:nexapilot@db:5432/nexapilot
+      - DATABASE_URL=postgresql+psycopg://nexapilot:nexapilot@db:5432/nexapilot
       - REDIS_URL=redis://redis:6379
       - QDRANT_URL=http://qdrant:6333
     ports:
@@ -70,7 +70,7 @@ services:
     container_name: nexapilot_worker
     env_file: .env
     environment:
-      - DATABASE_URL=postgresql+asyncpg://nexapilot:nexapilot@db:5432/nexapilot
+      - DATABASE_URL=postgresql+psycopg://nexapilot:nexapilot@db:5432/nexapilot
       - REDIS_URL=redis://redis:6379
       - QDRANT_URL=http://qdrant:6333
     depends_on:
