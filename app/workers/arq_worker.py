@@ -17,7 +17,10 @@ settings = get_settings()
 async def execute_agent_workflow_task(
     ctx: dict, session_id: str, task_type: str, payload: dict
 ) -> dict:
-    """ARQ worker task that executes the multi-agent workflow asynchronously."""
+    """ARQ worker task that executes the multi-agent workflow
+
+    asynchronously in a separate process/worker.
+    """
     logger.info("arq_task_started", session_id=session_id, task_type=task_type)
     session_uuid = uuid.UUID(session_id)
 
@@ -60,4 +63,4 @@ class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     functions = [execute_agent_workflow_task]
     max_jobs = 10
-    job_timeout = 300
+    job_timeout = 300  # 5 minutes max per agent run
