@@ -1,12 +1,7 @@
-"""
-Purpose: Lead Intent & Execution Router (NexaPilot AI via AWS Bedrock)
---------------------------------------------------------------------------------
-Analyzes incoming lead payloads using Amazon Nova Micro:
-- 'live_research': Forces live web searches and enrichment.
-- 'cached_operations': Uses PostgreSQL prompt cache.
-"""
+"""Lead Intent & Execution Router (NexaPilot AI via Groq)."""
 
 from pydantic import BaseModel, Field
+
 from app.config import get_settings
 from app.core.llm import get_fast_llm
 from app.logging_config import get_logger
@@ -20,7 +15,7 @@ class IntentClassification(BaseModel):
 
 
 async def classify_lead_intent(task_type: str, payload: dict) -> str:
-    """Classifies whether a lead task requires live web research or cached operations using Nova Micro."""
+    """Classifies whether a lead task requires live web research or cached operations using Groq."""
     settings = get_settings()
     if settings.is_test:
         return "cached_operations"
@@ -40,9 +35,13 @@ async def classify_lead_intent(task_type: str, payload: dict) -> str:
         """
 
         result: IntentClassification = await structured_llm.ainvoke(prompt)
-        mode = result.mode if result.mode in ("live_research", "cached_operations") else "cached_operations"
-        
-        logger.info("lead_intent_classified_via_bedrock", mode=mode, target=company[:40])
+        mode = (
+            result.mode
+            if result.mode in ("live_research", "cached_operations")
+            else "cached_operations"
+        )
+
+        logger.info("lead_intent_classified_via_groq", mode=mode, target=company[:40])
         return mode
 
     except Exception as e:
