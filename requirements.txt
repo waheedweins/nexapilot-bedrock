@@ -7,14 +7,15 @@ pydantic>=2.12.0
 pydantic-settings>=2.6.1
 python-dotenv==1.0.1
 
-# AI Ecosystem
+# AI Ecosystem (Groq + Local FastEmbed)
 langchain>=0.3.7
 langgraph>=0.2.28
 langchain-core>=0.3.15
-langchain-aws>=1.0.0
+langchain-community>=0.3.0
+langchain-groq>=0.2.0
 langchain-qdrant>=0.2.0
+fastembed>=0.3.6
 langsmith>=0.1.46
-boto3>=1.35.0
 
 # Database, Cache & Workers
 sqlalchemy[asyncio]>=2.0.36
@@ -31,4 +32,3 @@ structlog==24.4.0
 python-jose[cryptography]==3.3.0
 tavily-python>=0.3.0
 duckduckgo-search>=6.0.0
-langchain-groq
