@@ -42,13 +42,13 @@ jobs:
       ENVIRONMENT: test
       DATABASE_URL: postgresql+psycopg://nexapilot:nexapilot@localhost:5432/nexapilot_test
       API_KEY: test-api-key
-      # --- AWS BEDROCK CONFIG FOR CI ---
-      LLM_PROVIDER: bedrock
-      BEDROCK_REGION: us-east-1
-      BEDROCK_MAIN_MODEL: anthropic.claude-3-5-sonnet-20241022-v2:0
-      BEDROCK_FAST_MODEL: amazon.nova-micro-v1:0
-      AWS_ACCESS_KEY_ID: dummy-key-for-ci
-      AWS_SECRET_ACCESS_KEY: dummy-secret-for-ci
+      DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+      OPENAI_API_KEY: dummy-openai-key-for-ci
+      # --- GROQ CONFIG FOR CI ---
+      LLM_PROVIDER: groq
+      GROQ_API_KEY: dummy-groq-key-for-ci
+      GROQ_MAIN_MODEL: openai/gpt-oss-120b
+      GROQ_FAST_MODEL: openai/gpt-oss-20b
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
