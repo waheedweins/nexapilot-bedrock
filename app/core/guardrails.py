@@ -1,4 +1,4 @@
-"""Input guardrails and security validation for NexaPilot AI agent payloads using AWS Bedrock."""
+"""Input guardrails and security validation for NexaPilot AI agent payloads using Groq."""
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
@@ -25,7 +25,7 @@ class InjectionCheckResult(BaseModel):
 
 
 async def validate_input_guardrail(payload: dict) -> None:
-    """Scans incoming request payloads for structural anomalies and uses Nova Micro
+    """Scans incoming request payloads for structural anomalies and uses Groq
     to detect semantic prompt injections or jailbreak attempts.
     """
     if not isinstance(payload, dict):
@@ -57,7 +57,6 @@ async def validate_input_guardrail(payload: dict) -> None:
     if settings.is_test:
         return
 
-    # Semantic Prompt Injection Check via Amazon Nova Micro
     try:
         structured_llm = get_fast_llm().with_structured_output(InjectionCheckResult)
         result: InjectionCheckResult = await structured_llm.ainvoke(
@@ -73,7 +72,7 @@ async def validate_input_guardrail(payload: dict) -> None:
 
         if result.is_injection and result.confidence > 0.8:
             logger.warning(
-                "bedrock_prompt_injection_detected",
+                "groq_prompt_injection_detected",
                 confidence=result.confidence,
                 reason=result.reason,
             )
@@ -85,7 +84,6 @@ async def validate_input_guardrail(payload: dict) -> None:
     except HTTPException:
         raise
     except Exception as e:
-        # Fail-open on transient Bedrock errors so legitimate traffic isn't dropped
-        logger.error("bedrock_guardrail_service_error", error=str(e))
+        logger.error("groq_guardrail_service_error", error=str(e))
 
     logger.debug("input_guardrail_passed", fields_scanned=len(payload))
