@@ -9,6 +9,7 @@ from deepeval.metrics import (
     FaithfulnessMetric,
     HallucinationMetric,
 )
+from deepeval.models import GPTModel
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from httpx import ASGITransport, AsyncClient
@@ -18,10 +19,11 @@ from sqlalchemy.ext.asyncio import create_async_engine
 os.environ.setdefault("ENVIRONMENT", "test")
 os.environ.setdefault("API_KEY", "test-api-key")
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
-os.environ.setdefault("LLM_PROVIDER", "bedrock")
-os.environ.setdefault("BEDROCK_REGION", "us-east-1")
-os.environ.setdefault("AWS_ACCESS_KEY_ID", "dummy-key-for-ci")
-os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "dummy-secret-for-ci")
+os.environ.setdefault("LLM_PROVIDER", "groq")
+os.environ.setdefault("GROQ_API_KEY", "dummy-groq-key-for-ci")
+os.environ.setdefault("GROQ_MAIN_MODEL", "openai/gpt-oss-120b")
+os.environ.setdefault("GROQ_FAST_MODEL", "openai/gpt-oss-20b")
+os.environ.setdefault("OPENAI_API_KEY", "dummy-openai-key-for-ci")
 
 from app.agents import lead_agent
 from app.api.deps import verify_auth0_token
@@ -42,10 +44,10 @@ class _DummyArqPool:
 
 @pytest.fixture(autouse=True)
 def mock_external_ai_services(monkeypatch):
-    """Use mocks when dummy AWS keys are set; use real Bedrock APIs when real keys are provided."""
-    aws_key = os.environ.get("AWS_ACCESS_KEY_ID", "")
-    if aws_key and aws_key != "dummy-key-for-ci":
-        return  # Real AWS credentials detected — run live Bedrock and DeepEval calls
+    """Mock external Groq and DeepEval judge calls during CI/test runs."""
+    groq_key = os.environ.get("GROQ_API_KEY", "")
+    if groq_key and groq_key != "dummy-groq-key-for-ci" and os.environ.get("ENVIRONMENT") != "test":
+        return
 
     # 1. Mock internal LLM helper
     async def fake_call_lite_llm(*args, **kwargs):
@@ -65,7 +67,12 @@ def mock_external_ai_services(monkeypatch):
         agents_router, "validate_input_guardrail", fake_validate_input_guardrail
     )
 
-    # 3. Mock DeepEval metrics so they don't call OpenAI or require extra context params
+    # 3. Prevent DeepEval from requiring live OpenAI credentials in CI
+    def fake_gpt_init(self, *args, **kwargs):
+        self.model_name = "gpt-4o-mini"
+
+    monkeypatch.setattr(GPTModel, "__init__", fake_gpt_init)
+
     def fake_measure(self, test_case, *args, **kwargs):
         is_hallucination = isinstance(self, HallucinationMetric)
         self.score = 0.0 if is_hallucination else 1.0
