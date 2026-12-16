@@ -1,4 +1,4 @@
-"""Typed application settings, optimized for AWS production and GitHub Actions CI."""
+"""Typed application settings for NexaPilot AI (Groq + GitHub Actions CI)."""
 
 from functools import lru_cache
 from typing import Any
@@ -22,11 +22,11 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://nexapilot:nexapilot@db:5432/nexapilot"
 
-    # --- AWS Bedrock & LLM Settings ---
-    llm_provider: str = "bedrock"
-    bedrock_region: str = "us-east-1"
-    bedrock_main_model: str = "anthropic.claude-3-5-sonnet-20241022-v2:0"
-    bedrock_fast_model: str = "amazon.nova-micro-v1:0"
+    # --- Groq LLM Settings ---
+    llm_provider: str = "groq"
+    groq_api_key: str = ""
+    groq_main_model: str = "openai/gpt-oss-120b"
+    groq_fast_model: str = "openai/gpt-oss-20b"
 
     # --- Search & Enrichment APIs ---
     tavily_api_key: str = ""
