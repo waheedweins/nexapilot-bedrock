@@ -8,8 +8,6 @@ A production-style multi-agent backend featuring **FastAPI**, a **LangGraph** or
 User → Auth0 / FastAPI (Groq Input Guardrail) → Intent Router (Cache vs Live) → Redis Queue → ARQ Worker → LangGraph Orchestrator → { Research | Lead | Ops } Agent → PII Sanitizer → PostgreSQL (Neon) → n8n / APIs
 ```
 
----
-
 ## Stack & Architecture
 
 * **FastAPI** — async web framework, versioned REST API (`/v1`), OpenAPI Swagger UI (`/docs`)
@@ -26,8 +24,6 @@ User → Auth0 / FastAPI (Groq Input Guardrail) → Intent Router (Cache vs Live
 * **pytest + httpx** — automated test suite against async ASGI app
 * **Docker (multi-stage)** — production container image
 * **GitHub Actions** — lint → test → build → push to `ghcr.io/waheedweins/nexapilot-ai`
-
----
 
 ## Project Layout
 
@@ -81,14 +77,14 @@ nexapilot-groq/
 └── pyproject.toml
 ```
 
----
-
 ## Local Development
 
 ### Option A: Local / GitHub Codespaces (Recommended for Dev)
 
-1. **Setup environment:**
+1. **Create virtual environment & setup:**
+
    ```bash
+   python3 -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt -r requirements-dev.txt
    cp .env.example .env
@@ -96,11 +92,13 @@ nexapilot-groq/
    ```
 
 2. **Run database migrations (against Neon PostgreSQL or local Postgres):**
+
    ```bash
    alembic upgrade head
    ```
 
 3. **Terminal 1 — Start Redis & FastAPI:**
+
    ```bash
    redis-server --daemonize yes
    redis-cli ping   # Expected: PONG
@@ -108,6 +106,7 @@ nexapilot-groq/
    ```
 
 4. **Terminal 2 — Start the ARQ background worker:**
+
    ```bash
    source .venv/bin/activate
    set -a; source .env; set +a
@@ -115,11 +114,13 @@ nexapilot-groq/
    ```
 
 5. **Open API & Docs:**
+
    * API: `http://localhost:8000`
    * Swagger UI: `http://localhost:8000/docs`
    * Health: `http://localhost:8000/health`
 
 *(Optional) Ingest initial RAG playbooks into Qdrant:*
+
 ```bash
 python scripts/ingest_docs.py
 ```
@@ -137,7 +138,40 @@ docker compose up --build
 pytest -v
 ```
 
----
+## Authentication (Auth0 Token for Swagger UI)
+
+All `/v1/*` endpoints require an Auth0 RS256 JWT Bearer token.
+
+### 1. Generate a Token (Terminal / `curl`)
+
+Ensure your Auth0 variables are loaded from `.env` (`set -a; source .env; set +a`), then request an M2M access token:
+
+```bash
+curl --request POST \
+  --url "https://${AUTH0_DOMAIN}/oauth/token" \
+  --header "content-type: application/json" \
+  --data "{
+    \"client_id\": \"${AUTH0_CLIENT_ID}\",
+    \"client_secret\": \"${AUTH0_CLIENT_SECRET}\",
+    \"audience\": \"${AUTH0_AUDIENCE}\",
+    \"grant_type\": \"client_credentials\"
+  }"
+```
+
+*(Example for this project: `AUTH0_DOMAIN=dev-jtsob5hrzmyn2s2t.us.auth0.com`, `AUTH0_AUDIENCE=https://api.nexapilot.ai`.)*
+
+Copy the `access_token` string from the JSON response.
+
+> **Security Note:** Never commit your real `AUTH0_CLIENT_SECRET` or a live `access_token` to Git.
+
+### 2. Authorize in Swagger UI (`/docs`)
+
+1. Open `http://localhost:8000/docs` (or your Codespaces forwarded port `8000` URL + `/docs`).
+2. Click the green **Authorize** button in the top-right corner.
+3. Paste the `access_token` value into the **Value** field (without the `Bearer ` prefix when using the HTTP Bearer scheme).
+4. Click **Authorize**, then **Close**.
+
+You can now execute **`POST /v1/agents/invoke`** and **`GET /v1/agents/sessions/{session_id}`** directly from Swagger UI.
 
 ## API Endpoints
 
@@ -146,6 +180,7 @@ All business endpoints are versioned under `/v1` and protected by **Auth0 OIDC J
 * **`GET /health`** — liveness probe (no auth)
 * **`GET /health/ready`** — readiness probe verifying database reachability
 * **`POST /v1/agents/invoke`** — enqueue the orchestrator graph into Redis/ARQ with guardrails, intent routing, and caching
+
   ```json
   {
     "task_type": "lead_qualification",
@@ -157,10 +192,9 @@ All business endpoints are versioned under `/v1` and protected by **Auth0 OIDC J
     }
   }
   ```
+
 * **`GET /v1/agents/sessions/{session_id}`** — retrieve persisted session state and execution logs from PostgreSQL
 * **`POST /v1/webhooks/n8n`** — inbound webhook receiver for self-hosted n8n workflows (secured via HMAC signature)
-
----
 
 ## Environment Variables (Key Settings)
 
@@ -171,6 +205,8 @@ DATABASE_URL=postgresql+asyncpg://...
 REDIS_URL=redis://localhost:6379
 GROQ_API_KEY=...
 AUTH0_DOMAIN=...
+AUTH0_CLIENT_ID=...
+AUTH0_CLIENT_SECRET=...
 AUTH0_AUDIENCE=...
 QDRANT_URL=...
 QDRANT_API_KEY=...
@@ -178,8 +214,6 @@ LANGCHAIN_TRACING_V2=true
 LANGCHAIN_PROJECT=nexapilot-ai
 LANGCHAIN_API_KEY=...
 ```
-
----
 
 ## CI/CD Pipeline
 
@@ -190,11 +224,10 @@ LANGCHAIN_API_KEY=...
 3. **`build-and-push`** (`main` branch only) — builds multi-stage Docker image and pushes it to GitHub Packages (`ghcr.io/waheedweins/nexapilot-ai`) tagged with commit SHA and `latest`.
 
 To pull the production image:
+
 ```bash
 docker pull ghcr.io/waheedweins/nexapilot-ai:latest
 ```
-
----
 
 ## Roadmap & Status
 
